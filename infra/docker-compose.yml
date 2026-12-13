@@ -1,0 +1,71 @@
+# Jalankan dari root repo:
+#   docker compose -f infra/docker-compose.yml up -d postgres redis      # hanya database & Redis (untuk pnpm dev)
+#   docker compose -f infra/docker-compose.yml --profile app up -d --build   # + API & worker
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: avo
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Stub skema auth Supabase, hanya untuk Postgres lokal.
+      - ./postgres/00_supabase_stub.sql:/docker-entrypoint-initdb.d/00_supabase_stub.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d avo"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  migrate:
+    profiles: ["app"]
+    build: { context: .., dockerfile: apps/api/Dockerfile }
+    command: ["node", "dist/db/migrate.js"]
+    env_file: ../.env
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/avo
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    profiles: ["app"]
+    build: { context: .., dockerfile: apps/api/Dockerfile }
+    env_file: ../.env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/avo
+      REDIS_URL: redis://redis:6379
+      WORKER_INLINE: "false"
+      # 9router berjalan di komputer host, bukan di container.
+      LLM_BASE_URL: ${LLM_BASE_URL_DOCKER:-http://host.docker.internal:20128/v1}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["4000:4000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    profiles: ["app"]
+    build: { context: .., dockerfile: apps/api/Dockerfile }
+    command: ["node", "dist/worker-main.js"]
+    env_file: ../.env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/avo
+      REDIS_URL: redis://redis:6379
+      LLM_BASE_URL: ${LLM_BASE_URL_DOCKER:-http://host.docker.internal:20128/v1}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+volumes:
+  pgdata:
