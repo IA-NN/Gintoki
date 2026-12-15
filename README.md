@@ -79,7 +79,12 @@ Variabel `apps/web/.env.local`:
 
 Build production: `pnpm --filter @avo/web build && pnpm --filter @avo/web start`.
 
-### Memakai 9router (LLM sungguhan)
+### Memakai 9router & Supabase asli
+
+Panduan langkah demi langkah untuk pemula: **[docs/panduan-9router-supabase.md](docs/panduan-9router-supabase.md)**.
+Setelah mengisi `.env`, jalankan `pnpm doctor` untuk mengecek database, migrasi, Redis, kunci Supabase, dan combo 9router sekaligus.
+
+#### Ringkasan 9router
 
 1. Jalankan 9router di komputer kamu (default `http://localhost:20128/v1`) dan buat API key di dashboard-nya.
 2. Buat dua combo dengan nama **`office-strong`** (dipakai PM, Developer, Data Analyst) dan **`office-fast`** (Content Strategist, UI/UX Designer). Nama combo ini asumsi; bisa diganti per agen lewat `PATCH /api/workspaces/:id/agents/:agentId` dengan body `{"model": "nama-combo"}`.
@@ -91,11 +96,11 @@ Build production: `pnpm --filter @avo/web build && pnpm --filter @avo/web start`
    ```
 4. Jika model di combo tidak mendukung function calling, set `LLM_TOOLS_ENABLED=false`.
 
-### Memakai Supabase
+#### Ringkasan Supabase
 
 1. Jalankan migrasi ke database Supabase: isi `DATABASE_URL` dengan connection string Supabase (session pooler, port 5432) lalu `pnpm db:migrate`. Jika `001_initial_schema.sql` sudah pernah dijalankan manual di SQL Editor, migrator otomatis menandainya selesai dan hanya menjalankan `0002`.
    Jangan jalankan `infra/postgres/00_supabase_stub.sql` di Supabase; file itu hanya untuk Postgres lokal.
-2. Isi `SUPABASE_URL` (verifikasi JWT lewat JWKS) atau `SUPABASE_JWT_SECRET` (project dengan JWT secret lama).
+2. Isi `SUPABASE_URL` (verifikasi JWT lewat JWKS) dan, jika project masih memakai JWT secret lama, `SUPABASE_JWT_SECRET`. Boleh diisi keduanya: backend memilih sesuai algoritma token (HS256 → secret, ES256/RS256 → JWKS).
 3. Set `AUTH_DEV_BYPASS=false`. Frontend mengirim `Authorization: Bearer <access_token Supabase>`.
 
 ### Menjalankan API & worker terpisah (mendekati production)
