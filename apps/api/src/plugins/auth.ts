@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
-import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
+import { createRemoteJWKSet, decodeProtectedHeader, jwtVerify, type JWTPayload } from "jose";
 import { sql } from "../db/client.js";
 import { env } from "../config/env.js";
 import { HttpError } from "./errors.js";
@@ -20,16 +20,24 @@ const jwks = env.SUPABASE_URL
   : null;
 const hsSecret = env.SUPABASE_JWT_SECRET ? new TextEncoder().encode(env.SUPABASE_JWT_SECRET) : null;
 
-/** Verifikasi access token Supabase. Dipakai juga oleh gateway Socket.IO. */
+/**
+ * Verifikasi access token Supabase. Dipakai juga oleh gateway Socket.IO.
+ * Token HS256 (JWT secret lama) diverifikasi dengan SUPABASE_JWT_SECRET, token lain
+ * (ES256/RS256, JWT signing keys baru) lewat JWKS dari SUPABASE_URL. Jadi aman
+ * mengisi keduanya, termasuk saat project sedang migrasi ke signing keys baru.
+ */
 export async function verifyToken(token: string): Promise<AuthUser> {
   let payload: JWTPayload;
   try {
-    if (hsSecret) {
+    const { alg } = decodeProtectedHeader(token);
+    if (alg === "HS256" && hsSecret) {
       ({ payload } = await jwtVerify(token, hsSecret, { audience: "authenticated" }));
-    } else if (jwks) {
+    } else if (alg !== "HS256" && jwks) {
       ({ payload } = await jwtVerify(token, jwks, { audience: "authenticated" }));
+    } else if (alg === "HS256") {
+      throw new Error("token HS256 butuh SUPABASE_JWT_SECRET (JWT secret lama project Supabase)");
     } else {
-      throw new Error("SUPABASE_URL atau SUPABASE_JWT_SECRET belum diisi");
+      throw new Error(`token ${alg} butuh SUPABASE_URL untuk verifikasi lewat JWKS`);
     }
   } catch (err) {
     throw new HttpError(401, `Token tidak valid: ${(err as Error).message}`, "unauthorized");

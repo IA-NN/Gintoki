@@ -12,6 +12,7 @@
     "test": "turbo run test",
     "db:migrate": "pnpm --filter @avo/api db:migrate",
     "worker": "pnpm --filter @avo/api worker",
+    "doctor": "pnpm --filter @avo/api doctor",
     "dev:api": "turbo run dev --filter=@avo/api",
     "dev:web": "turbo run dev --filter=@avo/web"
   },

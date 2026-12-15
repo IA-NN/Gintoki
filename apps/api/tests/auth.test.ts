@@ -32,3 +32,17 @@ describe("verifyToken (Supabase HS256)", () => {
     await expect(authenticate({ "x-dev-user-id": "3f1b0f7e-0000-4000-8000-000000000001" })).rejects.toMatchObject({ statusCode: 401 });
   });
 });
+
+describe("verifyToken (pemilihan verifier)", () => {
+  it("menolak token ES256 jika SUPABASE_URL kosong, dengan pesan yang jelas", async () => {
+    const { generateKeyPair } = await import("jose");
+    const { privateKey } = await generateKeyPair("ES256");
+    const es = await new SignJWT({ sub: "3f1b0f7e-0000-4000-8000-000000000001" })
+      .setProtectedHeader({ alg: "ES256", kid: "uji" })
+      .setAudience("authenticated")
+      .setExpirationTime("1h")
+      .sign(privateKey);
+    const { verifyToken } = await import("../src/plugins/auth.js");
+    await expect(verifyToken(es)).rejects.toMatchObject({ statusCode: 401, message: expect.stringContaining("SUPABASE_URL") });
+  });
+});
