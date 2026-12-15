@@ -7,13 +7,11 @@
   },
   "scripts": {
     "build": "turbo run build",
-    "dev": "turbo run dev --filter=@avo/api --filter=@avo/web",
+    "dev": "turbo run dev --filter=@avo/api",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "db:migrate": "pnpm --filter @avo/api db:migrate",
-    "worker": "pnpm --filter @avo/api worker",
-    "dev:api": "turbo run dev --filter=@avo/api",
-    "dev:web": "turbo run dev --filter=@avo/web"
+    "worker": "pnpm --filter @avo/api worker"
   },
   "devDependencies": {
     "turbo": "^2.11.14",

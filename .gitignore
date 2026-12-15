@@ -5,7 +5,3 @@ dist/
 .env.local
 *.log
 coverage/
-.next/
-*.tsbuildinfo
-next-env.d.ts
-dump.rdb
