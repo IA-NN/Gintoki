@@ -2,11 +2,16 @@
 
 Kantor virtual 3D tempat tim manusia bekerja bersama lima agen AI: Project Manager (Nadia), Developer (Raka), Content Strategist (Sari), UI/UX Designer (Dimas), dan Data Analyst (Bima).
 
-Status: **Tahap 2 (backend & orkestrasi AI) selesai**. Frontend (`apps/web`) menyusul di Tahap 3.
+Status: **Tahap 3 (frontend) selesai**. Backend & orkestrasi AI di `apps/api`, frontend kantor 3D di `apps/web`.
 
 ## Struktur repo
 
 ```
+apps/web/              Frontend Next.js 16 + Tailwind 4 + Three.js
+  src/app/             Halaman: login & daftar kantor (/), kantor (/office/[id])
+  src/components/office/  Kantor 3D bergaya blok (meja, karakter agen, Meeting Room, papan Kanban)
+  src/components/panels/  Direct Chat, Meeting Room, Kanban, Shared Canvas
+  src/lib/             Klien REST, Socket.IO, store zustand (state realtime), auth
 apps/api/              Backend Node.js: Fastify + LangGraph.js + BullMQ + Socket.IO
   drizzle/             Migrasi SQL (0001 skema Tahap 1, 0002 penyesuaian backend)
   src/agents/          Orkestrasi AI: graphs, tools, prompts (.md), memory, llm (klien 9router)
@@ -42,13 +47,37 @@ pnpm db:migrate
 # 5. Jalankan API (+ worker inline) di http://localhost:4000
 pnpm dev
 
-# 6. (Terminal lain) Uji seluruh alur: chat, rapat, persetujuan tugas, Kanban, Canvas, realtime
+# 6. (Terminal lain) Jalankan frontend di http://localhost:3000
+cp apps/web/.env.example apps/web/.env.local
+pnpm dev:web
+#   Atau jalankan API + frontend sekaligus: pnpm dev
+
+# 7. (Opsional) Uji seluruh alur backend: chat, rapat, persetujuan tugas, Kanban, Canvas, realtime
 pnpm --filter @avo/api smoke
 ```
 
 Hasil uji asap yang diharapkan diakhiri dengan `Semua uji asap lulus.`
 
 Test unit: `pnpm test`. Cek tipe: `pnpm typecheck`.
+
+### Frontend (apps/web)
+
+Buka http://localhost:3000, isi nama (mode development), buat kantor, lalu:
+
+- **Kantor 3D**: seret untuk memutar, scroll untuk zoom. Label di atas kepala agen menunjukkan status (Santai, Berpikir, Bekerja, Rapat). Klik meja atau nama agen untuk Direct Chat, klik papan di dinding untuk Kanban.
+- **Chat**: Direct Chat 1-on-1, jawaban agen muncul bertahap (streaming). Chat hanya terlihat oleh kamu.
+- **Rapat**: pilih topik dan peserta. Agen berjalan ke Meeting Room, yang sedang bicara disorot, dan kamu bisa menyela. Setelah selesai, Nadia (PM) merangkum dan mengusulkan kartu tugas.
+- **Kanban**: usulan PM muncul di kotak "Usulan dari PM" dan hanya bisa dikerjakan setelah disetujui owner/admin. Pindahkan kartu dengan seret-lepas atau tombol panah. Kartu yang masuk In Progress dengan agen akan langsung dikerjakan, hasilnya muncul di kartu dan di Canvas.
+- **Canvas**: dokumen bersama dengan riwayat versi. Edit sendiri, minta agen menulis ulang, atau pulihkan versi lama. Jika dokumen berubah di tempat lain, editor memuat ulang otomatis (atau memberi peringatan jika kamu punya perubahan yang belum disimpan).
+
+Variabel `apps/web/.env.local`:
+
+| Variabel | Keterangan |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | Alamat backend, default `http://localhost:4000`. Pastikan `CORS_ORIGIN` di backend berisi alamat frontend. |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Isi untuk login Supabase (email + kata sandi). Kosongkan untuk mode development (butuh `AUTH_DEV_BYPASS=true`). |
+
+Build production: `pnpm --filter @avo/web build && pnpm --filter @avo/web start`.
 
 ### Memakai 9router (LLM sungguhan)
 
